@@ -1,41 +1,406 @@
 {% extends 'base.html' %} {% load static %} {% block title %}Timer - Pomodoro
-Focus Tracker{% endblock %} {% block content %}
+Focus Tracker{% endblock %} {% block extra_head %}
+<style>
+  .timer-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(70vh - 4rem);
+    padding: 2rem;
+  }
+
+  /* Circular Timer */
+  .timer-circle-container {
+    position: relative;
+    width: 380px;
+    height: 380px;
+    margin-bottom: 2.5rem;
+    filter: drop-shadow(0 20px 50px rgba(233, 69, 96, 0.2));
+    transition: filter 0.3s ease;
+  }
+
+  .timer-circle-container:hover {
+    filter: drop-shadow(0 25px 60px rgba(233, 69, 96, 0.3));
+  }
+
+  .timer-circle-bg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .timer-circle-progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .timer-circle-track {
+    fill: none;
+    stroke: var(--bg-tertiary);
+    stroke-width: 8;
+  }
+
+  .timer-circle-fill {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.5s cubic-bezier(0.4, 0.0, 0.2, 1), stroke 0.3s ease;
+  }
+
+  .timer-circle-fill.focus {
+    stroke: #e94560;
+  }
+
+  .timer-circle-fill.short_break {
+    stroke: #4361ee;
+  }
+
+  .timer-circle-fill.long_break {
+    stroke: #7209b7;
+  }
+
+  .timer-inner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    background: var(--bg-secondary);
+    width: 310px;
+    height: 310px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 10px 30px rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--bg-tertiary);
+  }
+
+  .timer-time {
+    font-size: 5rem;
+    font-weight: 300;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    letter-spacing: 0.05em;
+    color: var(--text-primary);
+    transition: font-size 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
+  }
+
+  .timer-mode-label {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
+    margin-top: 0.8rem;
+    font-weight: 500;
+  }
+
+  /* Timer Controls */
+  .timer-controls {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .control-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
+    font-size: 1.2rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+
+  .control-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(233, 69, 96, 0.15);
+  }
+
+  .control-btn:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+
+  .control-btn.primary {
+    width: 72px;
+    height: 72px;
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 8px 20px rgba(233, 69, 96, 0.2);
+  }
+
+  .control-btn.primary:hover {
+    background: var(--accent);
+    color: white;
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px rgba(233, 69, 96, 0.3);
+  }
+
+  .control-btn.primary:active {
+    transform: translateY(-1px);
+  }
+
+  .control-btn.primary.running {
+    background: var(--accent);
+    color: white;
+    box-shadow: 0 8px 20px rgba(233, 69, 96, 0.3);
+  }
+
+  .control-btn svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+    transition: transform 0.2s ease;
+  }
+
+  .control-btn.primary svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .control-btn:hover svg {
+    transform: scale(1.1);
+  }
+
+  /* Sessions Display */
+  .sessions-display {
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    margin-bottom: 2rem;
+  }
+
+  .sessions-display strong {
+    color: var(--text-primary);
+  }
+
+  /* Session Indicators */
+  .session-indicators {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .session-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--bg-tertiary);
+    transition: background 0.3s;
+  }
+
+  .session-dot.completed {
+    background: var(--success);
+  }
+
+  .session-dot.current {
+    background: var(--accent);
+  }
+
+  /* Inline Timer Edit */
+  .timer-edit-input {
+    font-size: 4rem;
+    font-weight: 300;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    letter-spacing: 0.05em;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid var(--accent);
+    color: var(--text-primary);
+    text-align: center;
+    width: 100%;
+    padding: 0;
+    transition: all 0.2s;
+  }
+
+  .timer-edit-input:focus {
+    outline: none;
+  }
+
+  .timer-edit-wrapper {
+    display: flex;
+    gap: 0.5rem;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .timer-time-input {
+    font-size: 5rem;
+    font-weight: 300;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: transparent;
+    border: none;
+    color: var(--accent);
+    text-align: center;
+    width: 120px;
+    transition: color 0.2s ease, text-shadow 0.2s ease;
+    padding: 0 5px;
+    text-shadow: 0 2px 8px rgba(233, 69, 96, 0.2);
+  }
+
+  .timer-time-input:focus {
+    outline: none;
+    color: var(--accent-hover);
+    text-shadow: 0 4px 12px rgba(233, 69, 96, 0.3);
+  }
+
+  .timer-separator {
+    font-size: 5rem;
+    font-weight: 300;
+    color: var(--text-primary);
+  }
+
+  .timer-hint {
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin-top: 1rem;
+  }
+
+  /* Session Info */
+  .session-info {
+    margin-top: 1rem;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .session-info strong {
+    color: var(--accent);
+  }
+
+  /* Auth Required */
+  .auth-required {
+    text-align: center;
+    padding: 1.5rem;
+    background: var(--bg-secondary);
+    border-radius: 12px;
+    margin-top: 1rem;
+  }
+
+  .auth-required p {
+    color: var(--text-secondary);
+  }
+
+  /* Responsive */
+  @media (max-width: 480px) {
+    .timer-circle-container {
+      width: 300px;
+      height: 300px;
+      filter: drop-shadow(0 15px 35px rgba(233, 69, 96, 0.15));
+    }
+
+    .timer-inner {
+      width: 240px;
+      height: 240px;
+    }
+
+    .timer-time {
+      font-size: 3.5rem;
+    }
+
+    .timer-time-input {
+      font-size: 3.5rem;
+      width: 100px;
+    }
+
+    .timer-separator {
+      font-size: 3.5rem;
+    }
+
+    .control-btn {
+      width: 48px;
+      height: 48px;
+    }
+
+    .control-btn.primary {
+      width: 60px;
+      height: 60px;
+    }
+
+    .timer-controls {
+      gap: 1.5rem;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
 <div class="timer-container">
-  <!-- Mode Selector -->
-  <div class="mode-selector">
-    <button class="mode-btn active" data-mode="focus">Focus</button>
-    <button class="mode-btn" data-mode="short_break">Short Break</button>
-    <button class="mode-btn" data-mode="long_break">Long Break</button>
+  <!-- Session Indicators -->
+  <div class="session-indicators" id="session-indicators">
+    <div class="session-dot current"></div>
+    <div class="session-dot"></div>
+    <div class="session-dot"></div>
+    <div class="session-dot"></div>
   </div>
 
-  <!-- Timer Display -->
-  <div class="timer-display focus" id="timer-display">
-    <div class="timer-time" id="timer-time">25:00</div>
-    <div class="timer-mode-label" id="timer-mode-label">Focus Time</div>
+  <!-- Circular Timer -->
+  <div class="timer-circle-container">
+    <svg class="timer-circle-bg" viewBox="0 0 320 320">
+      <circle class="timer-circle-track" cx="160" cy="160" r="150"></circle>
+    </svg>
+    <svg class="timer-circle-progress" viewBox="0 0 320 320">
+      <circle
+        class="timer-circle-fill focus"
+        id="timer-progress"
+        cx="160"
+        cy="160"
+        r="150"
+        stroke-dasharray="942.48"
+        stroke-dashoffset="0"
+      ></circle>
+    </svg>
+    <div class="timer-inner">
+      <div class="timer-time" id="timer-time">25:00</div>
+      <div class="timer-mode-label" id="timer-mode-label">Focus</div>
+    </div>
   </div>
 
   <!-- Timer Controls -->
   <div class="timer-controls">
-    <button class="timer-btn start" id="start-pause-btn">Start</button>
-    <button class="timer-btn reset" id="reset-btn">Reset</button>
+    <button class="control-btn" id="reset-btn" title="Reset (R)">
+      <svg viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+    </button>
+    <button class="control-btn primary" id="start-pause-btn" title="Start/Pause (Space)">
+      <svg id="play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      <svg id="pause-icon" viewBox="0 0 24 24" style="display:none"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+    </button>
+    <button class="control-btn" id="skip-btn" title="Skip to Next">
+      <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+    </button>
   </div>
 
-  <!-- Custom Duration -->
-  <div class="custom-time">
-    <label>Custom:</label>
-    <input
-      type="number"
-      id="custom-minutes"
-      min="1"
-      max="120"
-      placeholder="min"
-    />
-    <button id="set-custom-btn">Set</button>
+  <!-- Sessions Display -->
+  <div class="sessions-display">
+    <span id="sessions-display"><strong>1</strong> of <strong>4</strong> sessions</span>
+  </div>
+
+  <!-- Double-click hint -->
+  <div class="timer-hint">
+    💡 Double-click the timer to set a custom duration
   </div>
 
   <!-- Session Info (only shown when authenticated) -->
   <div class="session-info" id="session-info" style="display: none">
-    <p>Session time tracked: <strong id="tracked-time">0</strong> seconds</p>
+    <p>Time tracked: <strong id="tracked-time">0</strong> seconds</p>
   </div>
 
   <!-- Auth Required Message -->
@@ -43,6 +408,8 @@ Focus Tracker{% endblock %} {% block content %}
     <p>Sign in to track your focus time and view analytics.</p>
   </div>
 </div>
-{% endblock %} {% block extra_js %}
+{% endblock %}
+
+{% block extra_js %}
 <script src="{% static 'js/timer.js' %}"></script>
 {% endblock %}

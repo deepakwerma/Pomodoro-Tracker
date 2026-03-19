@@ -1,0 +1,199 @@
+{% extends 'base.html' %} {% load static %} {% block title %}Leaderboard -
+Pomodoro Focus Tracker{% endblock %} {% block content %}
+<div class="leaderboard-container">
+  <div class="leaderboard-header">
+    <h1>🏆 Focus Time Leaderboard</h1>
+    <p>Top 50 users by total focus time</p>
+  </div>
+
+  <div id="loading" class="loading">
+    <p>Loading leaderboard...</p>
+  </div>
+
+  <div id="leaderboard-content" style="display: none">
+    <table class="leaderboard-table">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>User</th>
+          <th>Focus Time</th>
+        </tr>
+      </thead>
+      <tbody id="leaderboard-body">
+        <!-- Populated by JavaScript -->
+      </tbody>
+    </table>
+  </div>
+
+  <div id="empty-state" class="empty-state" style="display: none">
+    <p>No focus time recorded yet. Be the first!</p>
+  </div>
+</div>
+{% endblock %} {% block extra_head %}
+<style>
+  .leaderboard-container {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  .leaderboard-header {
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+
+  .leaderboard-header h1 {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .leaderboard-header p {
+    color: var(--text-secondary);
+  }
+
+  .leaderboard-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--bg-secondary);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .leaderboard-table th,
+  .leaderboard-table td {
+    padding: 1rem 1.5rem;
+    text-align: left;
+  }
+
+  .leaderboard-table th {
+    background: var(--bg-tertiary);
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+  }
+
+  .leaderboard-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+  }
+
+  .leaderboard-table tbody tr:hover {
+    background: var(--bg-tertiary);
+  }
+
+  .leaderboard-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .rank {
+    font-weight: 700;
+    font-size: 1.1rem;
+    width: 60px;
+  }
+
+  .rank-1 {
+    color: #ffd700;
+  }
+  .rank-2 {
+    color: #c0c0c0;
+  }
+  .rank-3 {
+    color: #cd7f32;
+  }
+
+  .user-info {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .user-name {
+    font-weight: 600;
+  }
+
+  .user-display {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+  }
+
+  .focus-time {
+    text-align: right;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .focus-hours {
+    font-size: 1.25rem;
+  }
+
+  .focus-label {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-left: 0.25rem;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 3rem;
+    background: var(--bg-secondary);
+    border-radius: 12px;
+    color: var(--text-secondary);
+  }
+</style>
+{% endblock %} {% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", async () => {
+    const loading = document.getElementById("loading");
+    const content = document.getElementById("leaderboard-content");
+    const emptyState = document.getElementById("empty-state");
+    const tbody = document.getElementById("leaderboard-body");
+
+    try {
+      const response = await fetch("/api/leaderboard/");
+      const data = await response.json();
+
+      loading.style.display = "none";
+
+      if (data.leaderboard.length === 0) {
+        emptyState.style.display = "block";
+        return;
+      }
+
+      content.style.display = "block";
+
+      data.leaderboard.forEach((user) => {
+        const row = document.createElement("tr");
+
+        const rankClass = user.rank <= 3 ? `rank-${user.rank}` : "";
+        const rankEmoji =
+          user.rank === 1
+            ? "🥇"
+            : user.rank === 2
+              ? "🥈"
+              : user.rank === 3
+                ? "🥉"
+                : "";
+
+        row.innerHTML = `
+                    <td class="rank ${rankClass}">${rankEmoji} #${user.rank}</td>
+                    <td>
+                        <div class="user-info">
+                            <span class="user-name">@${user.username}</span>
+                            ${user.display_name !== user.username ? `<span class="user-display">${user.display_name}</span>` : ""}
+                        </div>
+                    </td>
+                    <td class="focus-time">
+                        <span class="focus-hours">${user.total_focus_hours}</span>
+                        <span class="focus-label">hours</span>
+                    </td>
+                `;
+
+        tbody.appendChild(row);
+      });
+    } catch (error) {
+      console.error("Error loading leaderboard:", error);
+      loading.innerHTML = "<p>Error loading leaderboard</p>";
+    }
+  });
+</script>
+{% endblock %}

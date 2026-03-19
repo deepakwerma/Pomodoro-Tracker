@@ -1,0 +1,485 @@
+{% extends 'base.html' %} {% load static %} {% block title %}Tasks - Pomodoro
+Focus Tracker{% endblock %} {% block content %}
+<div class="tasks-container">
+  <div class="tasks-header">
+    <h1>📋 My Tasks</h1>
+    <div class="tasks-tabs">
+      <button class="tab-btn active" data-tab="active">Active</button>
+      <button class="tab-btn" data-tab="completed">Completed</button>
+    </div>
+  </div>
+
+  <!-- Auth Required -->
+  <div id="auth-required" class="auth-required" style="display: none">
+    <p>Sign in to manage your tasks.</p>
+  </div>
+
+  <!-- Main Content -->
+  <div id="tasks-content" style="display: none">
+    <!-- Add Task Form -->
+    <div class="add-task-form">
+      <input
+        type="text"
+        id="task-title"
+        placeholder="What do you need to do?"
+        maxlength="255"
+      />
+      <div class="task-form-options">
+        <select id="task-priority">
+          <option value="low">Low Priority</option>
+          <option value="medium" selected>Medium Priority</option>
+          <option value="high">High Priority</option>
+        </select>
+        <input type="date" id="task-deadline" placeholder="Deadline" />
+        <button id="add-task-btn" class="btn btn-primary">Add Task</button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading" class="loading">
+      <p>Loading tasks...</p>
+    </div>
+
+    <!-- Task List -->
+    <div id="task-list" class="task-list" style="display: none">
+      <!-- Populated by JavaScript -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="empty-state" style="display: none">
+      <p id="empty-message">No tasks yet. Add one above!</p>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block extra_head %}
+<style>
+  .tasks-container {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+
+  .tasks-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .tasks-header h1 {
+    font-size: 2rem;
+  }
+
+  .tasks-tabs {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .tab-btn {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tab-btn:hover,
+  .tab-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+
+  .add-task-form {
+    background: var(--bg-secondary);
+    padding: 1.5rem;
+    border-radius: 12px;
+    margin-bottom: 1.5rem;
+  }
+
+  .add-task-form input[type="text"] {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .add-task-form input[type="text"]:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .task-form-options {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .task-form-options select,
+  .task-form-options input[type="date"] {
+    padding: 0.5rem;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-primary);
+  }
+
+  .task-form-options .btn {
+    margin-left: auto;
+    width: auto;
+    padding: 0.5rem 1.5rem;
+    margin-top: 0;
+  }
+
+  .task-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .task-item {
+    background: var(--bg-secondary);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border-left: 4px solid var(--border);
+    transition: all 0.2s;
+  }
+
+  .task-item:hover {
+    background: var(--bg-tertiary);
+  }
+
+  .task-item.priority-high {
+    border-left-color: var(--accent);
+  }
+
+  .task-item.priority-medium {
+    border-left-color: var(--warning);
+  }
+
+  .task-item.priority-low {
+    border-left-color: var(--success);
+  }
+
+  .task-item.completed {
+    opacity: 0.6;
+  }
+
+  .task-checkbox {
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .task-checkbox:hover {
+    border-color: var(--accent);
+  }
+
+  .task-checkbox.checked {
+    background: var(--success);
+    border-color: var(--success);
+  }
+
+  .task-checkbox.checked::after {
+    content: "✓";
+    color: white;
+    font-size: 14px;
+  }
+
+  .task-content {
+    flex: 1;
+  }
+
+  .task-title {
+    font-weight: 500;
+    margin-bottom: 0.25rem;
+  }
+
+  .task-item.completed .task-title {
+    text-decoration: line-through;
+  }
+
+  .task-meta {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+  }
+
+  .task-deadline.overdue {
+    color: var(--accent);
+  }
+
+  .task-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .task-action-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0.25rem;
+    font-size: 1.1rem;
+    transition: color 0.2s;
+  }
+
+  .task-action-btn:hover {
+    color: var(--accent);
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 3rem;
+    background: var(--bg-secondary);
+    border-radius: 12px;
+    color: var(--text-secondary);
+  }
+</style>
+{% endblock %} {% block extra_js %}
+<script>
+  class TaskManager {
+    constructor() {
+      this.currentTab = "active";
+      this.authRequired = document.getElementById("auth-required");
+      this.tasksContent = document.getElementById("tasks-content");
+      this.loading = document.getElementById("loading");
+      this.taskList = document.getElementById("task-list");
+      this.emptyState = document.getElementById("empty-state");
+      this.emptyMessage = document.getElementById("empty-message");
+
+      this.init();
+    }
+
+    async init() {
+      await this.waitForClerk();
+
+      if (window.clerkInstance && window.clerkInstance.user) {
+        this.authRequired.style.display = "none";
+        this.tasksContent.style.display = "block";
+        this.bindEvents();
+        await this.loadTasks();
+      } else {
+        this.authRequired.style.display = "block";
+      }
+    }
+
+    waitForClerk() {
+      return new Promise((resolve) => {
+        const check = setInterval(() => {
+          if (window.clerkInstance) {
+            clearInterval(check);
+            resolve();
+          }
+        }, 100);
+        setTimeout(() => {
+          clearInterval(check);
+          resolve();
+        }, 5000);
+      });
+    }
+
+    bindEvents() {
+      // Tab switching
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          document
+            .querySelectorAll(".tab-btn")
+            .forEach((b) => b.classList.remove("active"));
+          e.target.classList.add("active");
+          this.currentTab = e.target.dataset.tab;
+          this.loadTasks();
+        });
+      });
+
+      // Add task
+      document
+        .getElementById("add-task-btn")
+        .addEventListener("click", () => this.addTask());
+
+      // Enter key to add task
+      document
+        .getElementById("task-title")
+        .addEventListener("keypress", (e) => {
+          if (e.key === "Enter") this.addTask();
+        });
+    }
+
+    async loadTasks() {
+      this.loading.style.display = "block";
+      this.taskList.style.display = "none";
+      this.emptyState.style.display = "none";
+
+      try {
+        const token = await window.clerkInstance.session.getToken();
+        const showCompleted = this.currentTab === "completed";
+
+        const response = await fetch(`/api/tasks/?completed=${showCompleted}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        const data = await response.json();
+        this.loading.style.display = "none";
+
+        if (data.tasks.length === 0) {
+          this.emptyState.style.display = "block";
+          this.emptyMessage.textContent = showCompleted
+            ? "No completed tasks yet."
+            : "No tasks yet. Add one above!";
+          return;
+        }
+
+        this.taskList.style.display = "flex";
+        this.renderTasks(data.tasks);
+      } catch (error) {
+        console.error("Error loading tasks:", error);
+        this.loading.innerHTML = "<p>Error loading tasks</p>";
+      }
+    }
+
+    renderTasks(tasks) {
+      this.taskList.innerHTML = "";
+
+      tasks.forEach((task) => {
+        const item = document.createElement("div");
+        item.className = `task-item priority-${task.priority} ${task.is_completed ? "completed" : ""}`;
+        item.dataset.id = task.id;
+
+        const isOverdue =
+          task.deadline &&
+          !task.is_completed &&
+          new Date(task.deadline) < new Date();
+
+        item.innerHTML = `
+                <div class="task-checkbox ${task.is_completed ? "checked" : ""}" data-id="${task.id}"></div>
+                <div class="task-content">
+                    <div class="task-title">${this.escapeHtml(task.title)}</div>
+                    <div class="task-meta">
+                        ${task.deadline ? `<span class="task-deadline ${isOverdue ? "overdue" : ""}">📅 ${task.deadline}</span>` : ""}
+                        ${task.completed_at ? `<span class="task-completed">✓ ${new Date(task.completed_at).toLocaleDateString()}</span>` : ""}
+                    </div>
+                </div>
+                <div class="task-actions">
+                    <button class="task-action-btn delete-btn" data-id="${task.id}" title="Delete">🗑️</button>
+                </div>
+            `;
+
+        // Toggle complete
+        item.querySelector(".task-checkbox").addEventListener("click", () => {
+          this.toggleComplete(task.id, !task.is_completed);
+        });
+
+        // Delete
+        item.querySelector(".delete-btn").addEventListener("click", () => {
+          this.deleteTask(task.id);
+        });
+
+        this.taskList.appendChild(item);
+      });
+    }
+
+    async addTask() {
+      const titleInput = document.getElementById("task-title");
+      const prioritySelect = document.getElementById("task-priority");
+      const deadlineInput = document.getElementById("task-deadline");
+
+      const title = titleInput.value.trim();
+      if (!title) return;
+
+      try {
+        const token = await window.clerkInstance.session.getToken();
+
+        const response = await fetch("/api/tasks/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            title,
+            priority: prioritySelect.value,
+            deadline: deadlineInput.value || null,
+          }),
+        });
+
+        if (response.ok) {
+          titleInput.value = "";
+          deadlineInput.value = "";
+          this.loadTasks();
+        }
+      } catch (error) {
+        console.error("Error adding task:", error);
+      }
+    }
+
+    async toggleComplete(taskId, isCompleted) {
+      try {
+        const token = await window.clerkInstance.session.getToken();
+
+        const response = await fetch(`/api/tasks/${taskId}/`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ is_completed: isCompleted }),
+        });
+
+        if (response.ok) {
+          this.loadTasks();
+        }
+      } catch (error) {
+        console.error("Error updating task:", error);
+      }
+    }
+
+    async deleteTask(taskId) {
+      if (!confirm("Delete this task?")) return;
+
+      try {
+        const token = await window.clerkInstance.session.getToken();
+
+        const response = await fetch(`/api/tasks/${taskId}/`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (response.ok) {
+          this.loadTasks();
+        }
+      } catch (error) {
+        console.error("Error deleting task:", error);
+      }
+    }
+
+    escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    window.taskManager = new TaskManager();
+  });
+</script>
+{% endblock %}
