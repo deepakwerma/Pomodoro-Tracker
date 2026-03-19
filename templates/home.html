@@ -1,0 +1,48 @@
+{% extends 'base.html' %} {% load static %} {% block title %}Timer - Pomodoro
+Focus Tracker{% endblock %} {% block content %}
+<div class="timer-container">
+  <!-- Mode Selector -->
+  <div class="mode-selector">
+    <button class="mode-btn active" data-mode="focus">Focus</button>
+    <button class="mode-btn" data-mode="short_break">Short Break</button>
+    <button class="mode-btn" data-mode="long_break">Long Break</button>
+  </div>
+
+  <!-- Timer Display -->
+  <div class="timer-display focus" id="timer-display">
+    <div class="timer-time" id="timer-time">25:00</div>
+    <div class="timer-mode-label" id="timer-mode-label">Focus Time</div>
+  </div>
+
+  <!-- Timer Controls -->
+  <div class="timer-controls">
+    <button class="timer-btn start" id="start-pause-btn">Start</button>
+    <button class="timer-btn reset" id="reset-btn">Reset</button>
+  </div>
+
+  <!-- Custom Duration -->
+  <div class="custom-time">
+    <label>Custom:</label>
+    <input
+      type="number"
+      id="custom-minutes"
+      min="1"
+      max="120"
+      placeholder="min"
+    />
+    <button id="set-custom-btn">Set</button>
+  </div>
+
+  <!-- Session Info (only shown when authenticated) -->
+  <div class="session-info" id="session-info" style="display: none">
+    <p>Session time tracked: <strong id="tracked-time">0</strong> seconds</p>
+  </div>
+
+  <!-- Auth Required Message -->
+  <div class="auth-required" id="auth-required" style="display: none">
+    <p>Sign in to track your focus time and view analytics.</p>
+  </div>
+</div>
+{% endblock %} {% block extra_js %}
+<script src="{% static 'js/timer.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'base.html' %} {% load static %} {% block title %}Dashboard -
+Pomodoro Focus Tracker{% endblock %} {% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %} {% block content %}
+<div class="dashboard-header">
+  <h1>Focus Dashboard</h1>
+  <p>Track your productivity and see your focus patterns over time.</p>
+</div>
+
+<!-- Auth Required Message -->
+<div class="auth-required" id="auth-required" style="display: none">
+  <p>Sign in to view your focus analytics.</p>
+</div>
+
+<!-- Dashboard Content (hidden until authenticated) -->
+<div id="dashboard-content" style="display: none">
+  <!-- Total Stats -->
+  <div class="stats-grid">
+    <div class="stat-card focus">
+      <div class="stat-value" id="total-focus">0</div>
+      <div class="stat-label">Total Focus (min)</div>
+    </div>
+    <div class="stat-card short_break">
+      <div class="stat-value" id="total-short-break">0</div>
+      <div class="stat-label">Short Breaks (min)</div>
+    </div>
+    <div class="stat-card long_break">
+      <div class="stat-value" id="total-long-break">0</div>
+      <div class="stat-label">Long Breaks (min)</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-container">
+      <h3>Daily Focus Time (Last 30 Days)</h3>
+      <div class="chart-wrapper">
+        <canvas id="daily-chart"></canvas>
+      </div>
+    </div>
+    <div class="chart-container">
+      <h3>Monthly Focus Time</h3>
+      <div class="chart-wrapper">
+        <canvas id="monthly-chart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Loading State -->
+<div class="loading" id="loading">
+  <p>Loading analytics...</p>
+</div>
+{% endblock %} {% block extra_js %}
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

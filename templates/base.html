@@ -1,0 +1,166 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Pomodoro Focus Tracker{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}" />
+    <script src="https://cdn.jsdelivr.net/npm/@clerk/clerk-js@latest/dist/clerk.browser.js"></script>
+    {% block extra_head %}{% endblock %}
+  </head>
+  <body>
+    <header class="top-bar">
+      <div class="logo">
+        <span class="logo-icon">🍅</span>
+        <span class="logo-text">Pomodoro Focus</span>
+      </div>
+      <nav class="nav-controls">
+        <a
+          href="{% url 'home' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}"
+          >Timer</a
+        >
+        <a
+          href="{% url 'dashboard' %}"
+          class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
+          >Dashboard</a
+        >
+        <button id="settings-btn" class="nav-btn">Settings</button>
+        <div id="clerk-user"></div>
+      </nav>
+    </header>
+
+    <main class="main-content">{% block content %}{% endblock %}</main>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>Timer Settings</h2>
+          <button class="modal-close" id="close-settings">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="setting-group">
+            <label for="focus-duration">Focus Duration (minutes)</label>
+            <input
+              type="number"
+              id="focus-duration"
+              min="1"
+              max="120"
+              value="25"
+            />
+          </div>
+          <div class="setting-group">
+            <label for="short-break-duration">Short Break (minutes)</label>
+            <input
+              type="number"
+              id="short-break-duration"
+              min="1"
+              max="30"
+              value="5"
+            />
+          </div>
+          <div class="setting-group">
+            <label for="long-break-duration">Long Break (minutes)</label>
+            <input
+              type="number"
+              id="long-break-duration"
+              min="1"
+              max="60"
+              value="15"
+            />
+          </div>
+          <button id="save-settings" class="btn btn-primary">
+            Save Settings
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Initialize Clerk
+      const clerkPubKey = "{{ CLERK_PUBLISHABLE_KEY }}";
+
+      window.addEventListener("load", async () => {
+        if (clerkPubKey) {
+          const clerk = window.Clerk;
+          await clerk.load({ publishableKey: clerkPubKey });
+
+          const userDiv = document.getElementById("clerk-user");
+
+          if (clerk.user) {
+            // User is signed in
+            userDiv.innerHTML = `
+                        <div class="user-info">
+                            <span class="user-name">${clerk.user.firstName || clerk.user.emailAddresses[0]?.emailAddress || "User"}</span>
+                            <button id="sign-out-btn" class="nav-btn">Sign Out</button>
+                        </div>
+                    `;
+            document
+              .getElementById("sign-out-btn")
+              .addEventListener("click", () => clerk.signOut());
+
+            // Make clerk available globally
+            window.clerkInstance = clerk;
+          } else {
+            // User is not signed in
+            userDiv.innerHTML = `<button id="sign-in-btn" class="nav-btn btn-primary">Sign In</button>`;
+            document
+              .getElementById("sign-in-btn")
+              .addEventListener("click", () => clerk.openSignIn());
+          }
+        }
+      });
+
+      // Settings modal
+      const settingsBtn = document.getElementById("settings-btn");
+      const settingsModal = document.getElementById("settings-modal");
+      const closeSettings = document.getElementById("close-settings");
+      const saveSettings = document.getElementById("save-settings");
+
+      settingsBtn.addEventListener("click", () => {
+        settingsModal.classList.remove("hidden");
+        // Load saved settings
+        const settings = JSON.parse(
+          localStorage.getItem("pomodoroSettings") || "{}",
+        );
+        document.getElementById("focus-duration").value = settings.focus || 25;
+        document.getElementById("short-break-duration").value =
+          settings.shortBreak || 5;
+        document.getElementById("long-break-duration").value =
+          settings.longBreak || 15;
+      });
+
+      closeSettings.addEventListener("click", () => {
+        settingsModal.classList.add("hidden");
+      });
+
+      saveSettings.addEventListener("click", () => {
+        const settings = {
+          focus: parseInt(document.getElementById("focus-duration").value),
+          shortBreak: parseInt(
+            document.getElementById("short-break-duration").value,
+          ),
+          longBreak: parseInt(
+            document.getElementById("long-break-duration").value,
+          ),
+        };
+        localStorage.setItem("pomodoroSettings", JSON.stringify(settings));
+        settingsModal.classList.add("hidden");
+
+        // Dispatch event for timer to update
+        window.dispatchEvent(
+          new CustomEvent("settingsChanged", { detail: settings }),
+        );
+      });
+
+      settingsModal.addEventListener("click", (e) => {
+        if (e.target === settingsModal) {
+          settingsModal.classList.add("hidden");
+        }
+      });
+    </script>
+    {% block extra_js %}{% endblock %}
+  </body>
+</html>
